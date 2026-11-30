@@ -1,0 +1,25 @@
+name: Nix
+
+description: 'Install Nix and set up the binary cache for CI.'
+
+inputs:
+  cache:
+    description: "Whether to set up the binary cache"
+    default: 'true'
+  cachix-auth-token:
+    description: "Token to push to the cache"
+
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+
+    - uses: cachix/cachix-action@ae1cbf444b9889291590b7d87f4b676406df16aa # v17
+      if: inputs.cache == 'true'
+      continue-on-error: true
+      with:
+        # The nixpkgs-gha cache should not be trusted or used outside of Nixpkgs and its forks' CI.
+        name: ${{ env.CACHIX_NAME || 'nixpkgs-gha' }}
+        extraPullNames: nixpkgs-gha
+        authToken: ${{ inputs.cachix-auth-token }}
+        pushFilter: -source$
