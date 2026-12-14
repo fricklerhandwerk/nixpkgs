@@ -199,6 +199,9 @@ rec {
 
   manualHTML = buildFromConfig ({ ... }: { }) (config: config.system.build.manual.manualHTML);
   manual = manualHTML; # TODO(@oxij): remove eventually
+  manualLocations = buildFromConfig ({ ... }: { }) (
+    config: config.system.build.manual.manualLocations
+  );
   manualEpub = (buildFromConfig ({ ... }: { }) (config: config.system.build.manual.manualEpub));
   nixos-configuration-reference-manpage = buildFromConfig ({ ... }: { }) (
     config: config.system.build.manual.nixos-configuration-reference-manpage
