@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from nixos_render_docs.manual import HTMLConverter, HTMLParameters
 from nixos_render_docs.redirects import Redirects
+from nixos_render_docs.src_error import SrcError
 
 
 def _parse_xhtml(text: str) -> None:
@@ -376,6 +377,167 @@ def test_collected_locations(tmp_path: Path) -> None:
         "foo": "foo.html#foo",
         "bar": "foo.html#bar",
     }
+
+
+def render_pages(tmp_path: Path, sources: dict[str, str]) -> Path:
+    for name, text in sources.items():
+        (tmp_path / name).write_text(text)
+    out = tmp_path / "out"
+    out.mkdir()
+    md = HTMLConverter("1.0.0", HTMLParameters("", [], [], 2, Path("")), {})
+    md.convert(tmp_path / "index.md", out / "index.html")
+    return out
+
+
+def test_nested_chunk_has_relative_hrefs(tmp_path: Path) -> None:
+    out = render_pages(tmp_path, {
+        "chapter.md": "\n".join([
+            "# Installation {#chap-install}",
+            "",
+            "Body.",
+        ]),
+        "index.md": "\n".join([
+            "# Test manual {#book-test}",
+            "",
+            "## Version 1",
+            "",
+            "```{=include=} chapters html:into-file=//installation/chapter.html",
+            "chapter.md",
+            "```",
+        ]),
+    })
+
+    index = (out / "index.html").read_text()
+    chunk = (out / "installation" / "chapter.html").read_text()
+
+    assert 'href="installation/chapter.html"' in index
+    assert 'href="../index.html"' in chunk
+
+
+def test_sibling_pages_link_each_other(tmp_path: Path) -> None:
+    out = render_pages(tmp_path, {
+        "chapter_a.md": "\n".join([
+            "# Chapter A {#chap-a}",
+            "",
+            "See [](#details-b).",
+            "",
+            "## Details {#details-a}",
+        ]),
+        "chapter_b.md": "\n".join([
+            "# Chapter B {#chap-b}",
+            "",
+            "See [](#details-a).",
+            "",
+            "## Details {#details-b}",
+        ]),
+        "index.md": "\n".join([
+            "# Test manual {#book-test}",
+            "",
+            "## Version 1",
+            "",
+            "```{=include=} chapters html:into-file=//section-a/index.html",
+            "chapter_a.md",
+            "```",
+            "```{=include=} chapters html:into-file=//section-b/index.html",
+            "chapter_b.md",
+            "```",
+        ]),
+    })
+
+    page_a = (out / "section-a" / "index.html").read_text()
+    page_b = (out / "section-b" / "index.html").read_text()
+
+    assert '<a class="xref" href="../section-b/index.html#details-b"' in page_a
+    assert '<a class="xref" href="../section-a/index.html#details-a"' in page_b
+
+
+def test_nested_options_link_relative(tmp_path: Path) -> None:
+    out = render_pages(tmp_path, {
+        "options.json": json.dumps({
+            "foo": {
+                "declarations": [],
+                "description": "See [](#intro).",
+                "loc": ["foo"],
+                "type": "boolean",
+            },
+        }),
+        "options.md": "\n".join([
+            "# Options {#ch-options}",
+            "",
+            "```{=include=} options",
+            "id-prefix: opt-",
+            "list-id: options-list",
+            f"source: {tmp_path / 'options.json'}",
+            "```",
+        ]),
+        "intro.md": "# Intro {#intro}",
+        "index.md": "\n".join([
+            "# Manual {#manual}",
+            "## Subtitle",
+            "",
+            "```{=include=} chapters",
+            "intro.md",
+            "```",
+            "",
+            "```{=include=} appendix html:into-file=//reference/options.html",
+            "options.md",
+            "```",
+        ]),
+    })
+
+    page = (out / "reference" / "options.html").read_text()
+
+    assert '<a class="term" href="options.html#opt-foo">' in page
+    assert '<a class="xref" href="../index.html#intro"' in page
+
+
+@pytest.mark.parametrize("into", [
+    "//../outside.html",
+    "//nested/../../outside.html",
+    "///outside.html",
+])
+def test_page_outside_output_rejected(tmp_path: Path, into: str) -> None:
+    with pytest.raises(RuntimeError) as excinfo:
+        render_pages(tmp_path, {
+            "index.md": "\n".join([
+                "# Manual {#manual}",
+                "## Subtitle",
+                "",
+                f"```{{=include=}} chapters html:into-file={into}",
+                "chapter.md",
+                "```",
+            ]),
+            "chapter.md": "# Chapter {#chapter}",
+        })
+
+    assert isinstance(excinfo.value.__cause__, SrcError)
+    assert not (tmp_path / "outside.html").exists()
+
+
+@pytest.mark.parametrize("into", [
+    "//a/./b.html",
+    "//a//b.html",
+    "//./a/b.html",
+])
+def test_page_spelled_differently_rejected(tmp_path: Path, into: str) -> None:
+    with pytest.raises(RuntimeError) as excinfo:
+        render_pages(tmp_path, {
+            "index.md": "\n".join([
+                "# Manual {#manual}",
+                "## Subtitle",
+                "",
+                "```{=include=} chapters html:into-file=//a/b.html",
+                "one.md",
+                "```",
+                f"```{{=include=}} chapters html:into-file={into}",
+                "two.md",
+                "```",
+            ]),
+            "one.md": "# One {#one}",
+            "two.md": "# Two {#two}",
+        })
+
+    assert isinstance(excinfo.value.__cause__, SrcError)
 
 
 def test_config_malformed_node_fails(tmp_path: Path) -> None:

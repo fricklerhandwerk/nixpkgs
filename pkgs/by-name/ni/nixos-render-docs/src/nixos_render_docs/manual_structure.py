@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses as dc
 import html
 import itertools
+import os
 from typing import Iterable, Literal, Sequence, cast, get_args
 
 from markdown_it.token import Token
@@ -134,8 +135,8 @@ class XrefTarget:
        mostly useful for docbook compatibility"""
     drop_target: bool = False
 
-    def href(self) -> str:
-        path = "" if self.drop_target else html.escape(self.path, True)
+    def href(self, current_dir: str) -> str:
+        path = "" if self.drop_target else html.escape(os.path.relpath(self.path, current_dir), True)
         return path if self.drop_fragment else f"{path}#{html.escape(self.id, True)}"
 
 @dc.dataclass

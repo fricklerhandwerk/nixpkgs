@@ -425,16 +425,19 @@ class HTMLConverter(BaseConverter[OptionsHTMLRenderer]):
     __option_block_separator__ = ""
 
     def __init__(self, manpage_urls: Mapping[str, str], revision: str,
-                 varlist_id: str, id_prefix: str, xref_targets: Mapping[str, XrefTarget]):
+                 varlist_id: str, id_prefix: str, xref_targets: Mapping[str, XrefTarget],
+                 current_out_path: str):
         super().__init__(revision)
         self._xref_targets = xref_targets
         self._varlist_id = varlist_id
         self._id_prefix = id_prefix
         self._renderer = OptionsHTMLRenderer(manpage_urls, self._xref_targets)
+        self._renderer._current_out_path = current_out_path
 
     def _parallel_render_prepare(self) -> Any:
         return (self._renderer._manpage_urls, self._revision,
-                self._varlist_id, self._id_prefix, self._xref_targets)
+                self._varlist_id, self._id_prefix, self._xref_targets,
+                self._renderer._current_out_path)
     @classmethod
     def _parallel_render_init_worker(cls, a: Any) -> HTMLConverter:
         return cls(*a)
@@ -480,7 +483,7 @@ class HTMLConverter(BaseConverter[OptionsHTMLRenderer]):
                 '<dt>',
                 ' <span class="term">',
                 # docbook compat, these could be one tag
-                f' <a id="{html.escape(id, True)}"></a><a class="term" href="{target.href()}">'
+                f' <a id="{html.escape(id, True)}"></a><a class="term" href="{self._renderer.href(target)}">'
                 # no spaces here (and string merging) for docbook output compat
                 f'<code class="option">{html.escape(name)}</code>',
                 '  </a>',

@@ -121,9 +121,9 @@ def test_tables() -> None:
 
 def test_footnotes() -> None:
     c = Converter({}, {
-        "bar": nrd.manual_structure.XrefTarget("bar", "", None, None, ""),
-        "bar.__back.0": nrd.manual_structure.XrefTarget("bar.__back.0", "", None, None, ""),
-        "bar.__back.1": nrd.manual_structure.XrefTarget("bar.__back.1", "", None, None, ""),
+        "bar": nrd.manual_structure.XrefTarget("bar", "", None, None, "index.html", drop_target=True),
+        "bar.__back.0": nrd.manual_structure.XrefTarget("bar.__back.0", "", None, None, "index.html", drop_target=True),
+        "bar.__back.1": nrd.manual_structure.XrefTarget("bar.__back.1", "", None, None, "index.html", drop_target=True),
     })
     assert c._render(textwrap.dedent("""
       foo [^bar] baz [^bar]

@@ -92,3 +92,6 @@ release-notes/release-notes.md
 ~~~
 
 will render the release notes into a `release-notes.html` file, instead of making it a section within the default `index.html`.
+
+The path after `//` is relative to the output directory.
+It may contain directories, such as `//release-notes/index.html`, but no `..` components.

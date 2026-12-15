@@ -7,7 +7,7 @@ import nixos_render_docs
 from nixos_render_docs.options import AnchorStyle
 
 def test_option_headings() -> None:
-    c = nixos_render_docs.options.HTMLConverter({}, 'local', 'vars', 'opt-', {})
+    c = nixos_render_docs.options.HTMLConverter({}, 'local', 'vars', 'opt-', {}, 'index.html')
     with pytest.raises(RuntimeError) as exc:
         c._render("# foo")
     assert exc.value.args[0] == 'md token not supported in options doc'
